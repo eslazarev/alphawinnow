@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "id": "RUSTSEC-2026-0543",
+      "expires": "2026-12-31"
+    }
+  ]
+}

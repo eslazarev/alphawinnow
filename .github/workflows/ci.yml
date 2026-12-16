@@ -29,7 +29,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Test version selection
+      - name: Set up Python for all script tests
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Test scripts
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
   fmt:
