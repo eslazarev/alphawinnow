@@ -18,6 +18,25 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  exception-expiry:
+    name: Advisory exception expiry
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Test exception deadline checks
+        run: python3 -m unittest discover -s scripts -p 'test_advisory_exceptions.py'
+
+      - name: Enforce exception deadlines
+        run: python3 scripts/check_advisory_exceptions.py
+
   cargo-audit:
     name: Rust (cargo audit)
     runs-on: ubuntu-latest

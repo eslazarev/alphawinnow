@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### CI
+
+- Enforce UTC expiry dates for cargo-deny advisory exceptions in the daily audit
+  and pull-request checks. Reject missing, duplicate, malformed, and stale deadlines.
+
 ### Security
 
 - Require `serde_json` 1.0.157 or newer to address RUSTSEC-2026-0649,
