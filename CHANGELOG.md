@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Security
+
+- Require `serde_json` 1.0.157 or newer to address RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Preserve JSON float-roundtrip support.
+- Update the main and Radiate benchmark lockfiles to replace yanked Serde and
+  `pin-project-lite` versions. Update the main lockfile to `rustix` 1.1.6,
+  which addresses RUSTSEC-2026-0486.
+
 ### Fixed
 
 - Use explicit collection comparisons in the new tests for current Clippy rules.
