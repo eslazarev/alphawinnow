@@ -3,28 +3,28 @@
 class Alphawinnow < Formula
   desc "Typed, deterministic formulaic alpha-mining and factor-evaluation engine"
   homepage "https://github.com/eslazarev/alphawinnow"
-  version "0.3.4"
+  version "0.3.5"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.4/alphawinnow-0.3.4-aarch64-apple-darwin.tar.gz"
-      sha256 "83222a2c36692577307e2f7522354a9f77391c60e164a9a5fc625915f04d6767"
+      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.5/alphawinnow-0.3.5-aarch64-apple-darwin.tar.gz"
+      sha256 "0a912ba4f78f32b6420f50f1724532b0067fa70c03aae136e57e9cb7370aa25c"
     end
     on_intel do
-      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.4/alphawinnow-0.3.4-x86_64-apple-darwin.tar.gz"
-      sha256 "553eeb236d347975ed6f6a7e6dd50051fb6c7ffa10e750dab00a1fa3031dcd6a"
+      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.5/alphawinnow-0.3.5-x86_64-apple-darwin.tar.gz"
+      sha256 "6381afe806db1087878571e58272854d552b828e91d04e4e65034657778cb9f6"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.4/alphawinnow-0.3.4-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "9d7f7d1b1b3c6075f3caa02ec1c3b3088e37166dbe489ac9775faeecb6e77a9f"
+      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.5/alphawinnow-0.3.5-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "45c59feeae9517b1e15743d59b8d68850bd8faefd1688a570ff0ac2ecf0ed79a"
     end
     on_intel do
-      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.4/alphawinnow-0.3.4-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "f2d8b9d49dc2009526c8a6ba00b5dbaaa5212baf60927e923d4c450dc2ace619"
+      url "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.5/alphawinnow-0.3.5-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "a82348beb4551ed7340b37219dc4894ebcefad528e5c541f0d450f31412beff1"
     end
   end
 
