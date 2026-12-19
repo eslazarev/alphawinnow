@@ -26,9 +26,88 @@ formula is profitable.
 Working with WorldQuant BRAIN? Start with the
 [detailed workflow and runnable example files](docs/worldquant-brain.md).
 
-## What's new in 0.3.0
+## Unreleased: constrained evaluation batches
 
-This checkout prepares **0.3.0**; publication is a separate release step.
+The Rust library now selects from caller-ranked pools with shared family,
+template, and diversity-group caps. This feature is not in the published 0.3.5
+crate. It needs no CLI feature, network access, or new dependencies.
+
+Use `alphawinnow::batch_selection::select_batch` after ranking candidates and
+before an expensive evaluation. Give each pass its own ordered IDs and target.
+For example, use separate quality, decision-boundary, and exploration pools.
+The caller chooses those rankings and quotas. AlphaWinnow does not infer them.
+
+Run the synthetic example from this checkout:
+
+```bash
+cargo run -p alphawinnow --no-default-features --example constrained_batch
+```
+
+Expected output:
+
+```text
+quality a
+quality d
+exploration b
+shortfall=0
+```
+
+The example requests two quality candidates and one exploration candidate.
+The first pass uses a stricter family cap. Both passes share the hard caps.
+See the [complete Rust example](crates/alphawinnow/examples/constrained_batch.rs)
+and [library module](crates/alphawinnow/src/batch_selection.rs).
+
+- Candidates need unique IDs, family labels, template labels, and optional group labels.
+- Build IDs from semantic identity **and evaluation settings** before calling this API.
+- Excluded IDs and previously selected IDs cannot enter the batch again.
+- A candidate in several groups consumes one slot in each distinct group.
+- Hard caps apply across all passes. A pass can impose a stricter family cap.
+- The report includes each selection, skipped-entry counts, and unfilled slots.
+- Missing candidates never trigger automatic cap relaxation or quota transfer.
+- Unknown ranked IDs, duplicate IDs, zero caps, and blank labels return errors.
+
+Selection follows the supplied order. It is greedy, not a global optimizer.
+An early choice can block a later slot even when a different allocation would fit.
+The selector does not parse formulas or prove that caller-supplied IDs are equivalent.
+It does not train a model, validate profitability, or submit candidates anywhere.
+Keep model training, platform rules, credentials, and execution in your adapter.
+When saving a selection, record input checksums, rankings, caps, and settings in
+your versioned experiment manifest. The library report is not a persisted manifest.
+
+### Call batch selection from Python or another process
+
+Build the optional JSONL example bridge from this checkout:
+
+```bash
+cargo build -p alphawinnow --no-default-features --example batch_selection_stdio
+```
+
+Send one request per line to `target/debug/examples/batch_selection_stdio`.
+For example:
+
+```json
+{"schema":1,"candidates":[{"id":"signal-a:context-1","family":"family-a","template":"shape-a","groups":[]}],"passes":[{"name":"quality","target":1,"ranked_ids":["signal-a:context-1"],"family_cap":1}],"caps":{"family":2,"template":1,"group":1},"excluded":[]}
+```
+
+Each response contains `schema: 1`, `request_sha256`, and either `report` or
+`error`. The checksum covers the exact input bytes, including the newline when
+present. The report contains `requested`, ordered `selected` entries, and
+per-pass counts. A selected entry contains `candidate_id` and `pass`.
+Compute unfilled slots as `requested - selected.length`.
+
+The bridge accepts at most 4 MiB per request, including the newline.
+Oversized requests terminate the process with a nonzero exit status.
+Invalid JSON, unsupported schemas, and invalid selection inputs produce error
+responses. Callers must reject those responses, even when the process exits
+successfully. No selection state persists between requests.
+
+This example is not a new CLI subcommand or a platform adapter.
+Its inputs and reports contain metadata, not private formulas or credentials.
+The host application owns ranking, durable state, timeouts, and evaluation.
+
+## 0.3.0 capabilities
+
+The 0.3 series introduced these capabilities:
 
 - **Reuse measured history:** warm-start ask/tell search from audited parents
   and exclude previously explored semantic identities.
