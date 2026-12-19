@@ -24,7 +24,7 @@ serde = { version = "1", features = ["derive"] }
 # Preserve finite f64 bits through JSON checkpoints and external outcomes.
 # 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
-sha2 = "0.10"
+sha2 = "0.11"
 thiserror = "2"
 tempfile = "3"
 proptest = "1"
