@@ -3,6 +3,7 @@
 pub mod analysis;
 pub mod artifact;
 pub mod ast;
+pub mod batch_selection;
 pub mod canonical;
 pub mod dedup;
 pub mod dialect;

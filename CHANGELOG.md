@@ -28,6 +28,13 @@
 
 ### Added
 
+- Add the library-only `batch_selection::select_batch` API for caller-ranked
+  passes with shared hard family, template, and group caps. Report shortfalls
+  and skip reasons without relaxing caps or transferring quotas.
+- Add a synthetic constrained-batch example and randomized reference tests.
+- Add the `batch_selection_stdio` JSONL example with versioned requests,
+  exact-input checksums, explicit errors, and a 4 MiB request limit.
+
 - `ask_with_report()` returns per-call rejection counts without changing proposal
   generation. `diagnostics()` reports durable counters, remaining budgets, and
   whether the session needs feedback or has exhausted a budget.
