@@ -28,6 +28,15 @@
 
 ### Added
 
+- Add opt-in `rolling_selection::RollingBatchSelector` with separate local and
+  rolling family, template, and group caps. Preserve the stateless selector.
+- Add bounded, context-bound checkpoints, consecutive batch IDs, exact latest
+  replay, atomic errors, and strict restore validation. Never relax shortfalls.
+- Add schema 2 to the JSONL selection example. State travels explicitly through
+  a checkpoint string. Schema 1 keeps its existing behavior.
+- Add synthetic rolling-window examples and tests for eviction, replay, restore,
+  metadata conflicts, corruption, bounds, and stateless API parity.
+
 - Add the library-only `batch_selection::select_batch` API for caller-ranked
   passes with shared hard family, template, and group caps. Report shortfalls
   and skip reasons without relaxing caps or transferring quotas.

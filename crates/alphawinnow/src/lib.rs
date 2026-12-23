@@ -19,6 +19,7 @@ pub mod operators;
 #[cfg(feature = "parquet-input")]
 pub mod parquet_input;
 pub mod parser;
+pub mod rolling_selection;
 pub mod transform;
 pub mod tree;
 

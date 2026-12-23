@@ -124,6 +124,24 @@ pub fn select_batch(
     caps: BatchCaps,
     excluded: &BTreeSet<String>,
 ) -> Result<BatchSelectionReport, BatchSelectionError> {
+    select_batch_with_history(
+        candidates,
+        passes,
+        caps,
+        excluded,
+        &[],
+        BatchCaps::default(),
+    )
+}
+
+pub(crate) fn select_batch_with_history(
+    candidates: &[BatchCandidate],
+    passes: &[SelectionPass],
+    caps: BatchCaps,
+    excluded: &BTreeSet<String>,
+    history: &[BatchCandidate],
+    history_caps: BatchCaps,
+) -> Result<BatchSelectionReport, BatchSelectionError> {
     if [caps.family, caps.template, caps.group].contains(&Some(0)) {
         return Err(invalid("caps must be positive or absent"));
     }
@@ -162,7 +180,15 @@ pub fn select_batch(
             }
         }
     }
-    Ok(choose(&by_id, passes, caps, excluded, requested))
+    Ok(choose(
+        &by_id,
+        passes,
+        caps,
+        excluded,
+        requested,
+        history,
+        history_caps,
+    ))
 }
 
 fn choose(
@@ -171,6 +197,8 @@ fn choose(
     caps: BatchCaps,
     excluded: &BTreeSet<String>,
     requested: usize,
+    history: &[BatchCandidate],
+    history_caps: BatchCaps,
 ) -> BatchSelectionReport {
     let mut report = BatchSelectionReport {
         requested,
@@ -181,6 +209,25 @@ fn choose(
     let mut families = BTreeMap::new();
     let mut templates = BTreeMap::new();
     let mut groups = BTreeMap::new();
+    let mut history_families = BTreeMap::new();
+    let mut history_templates = BTreeMap::new();
+    let mut history_groups = BTreeMap::new();
+    for candidate in history {
+        *history_families
+            .entry(candidate.family.as_str())
+            .or_insert(0) += 1;
+        *history_templates
+            .entry(candidate.template.as_str())
+            .or_insert(0) += 1;
+        for group in candidate
+            .groups
+            .iter()
+            .map(String::as_str)
+            .collect::<BTreeSet<_>>()
+        {
+            *history_groups.entry(group).or_insert(0) += 1;
+        }
+    }
     for pass in passes {
         let family_cap = match (caps.family, pass.family_cap) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -201,15 +248,21 @@ fn choose(
                 Some(SelectionSkip::Excluded)
             } else if seen.contains(id.as_str()) {
                 Some(SelectionSkip::AlreadySelected)
-            } else if reached(&families, &candidate.family, family_cap) {
-                Some(SelectionSkip::FamilyCap)
-            } else if reached(&templates, &candidate.template, caps.template) {
-                Some(SelectionSkip::TemplateCap)
-            } else if candidate
-                .groups
-                .iter()
-                .any(|g| reached(&groups, g, caps.group))
+            } else if reached(&families, &candidate.family, family_cap)
+                || reached(&history_families, &candidate.family, history_caps.family)
             {
+                Some(SelectionSkip::FamilyCap)
+            } else if reached(&templates, &candidate.template, caps.template)
+                || reached(
+                    &history_templates,
+                    &candidate.template,
+                    history_caps.template,
+                )
+            {
+                Some(SelectionSkip::TemplateCap)
+            } else if candidate.groups.iter().any(|g| {
+                reached(&groups, g, caps.group) || reached(&history_groups, g, history_caps.group)
+            }) {
                 Some(SelectionSkip::GroupCap)
             } else {
                 None
@@ -221,6 +274,12 @@ fn choose(
             seen.insert(id.as_str());
             *families.entry(candidate.family.as_str()).or_insert(0) += 1;
             *templates.entry(candidate.template.as_str()).or_insert(0) += 1;
+            *history_families
+                .entry(candidate.family.as_str())
+                .or_insert(0) += 1;
+            *history_templates
+                .entry(candidate.template.as_str())
+                .or_insert(0) += 1;
             for group in candidate
                 .groups
                 .iter()
@@ -228,6 +287,7 @@ fn choose(
                 .collect::<BTreeSet<_>>()
             {
                 *groups.entry(group).or_insert(0) += 1;
+                *history_groups.entry(group).or_insert(0) += 1;
             }
             report.selected.push(BatchSelection {
                 candidate_id: id.clone(),
