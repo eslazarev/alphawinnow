@@ -551,6 +551,13 @@ they add useful information under a sound validation design.
 
 Before adapting the demonstration to private work:
 
+For consecutive evaluation batches, use the optional
+[rolling selection API](../README.md#limit-repetition-across-batches).
+It limits repeated caller-defined groups across a bounded batch window.
+Keep group rules and evaluation settings in its context identity.
+The library cannot infer economic independence or platform compatibility.
+Keep platform checks, durable request reconciliation, and submission in the adapter.
+
 - [ ] Verify account-visible fields, operators and permitted integration methods.
 - [ ] Preserve data licenses and keep private artifacts outside the public repo.
 - [ ] Freeze the grammar, semantics, settings, objective, version and budget.

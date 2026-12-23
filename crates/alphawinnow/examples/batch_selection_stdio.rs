@@ -5,6 +5,7 @@ use std::{
 };
 
 use alphawinnow::batch_selection::{BatchCandidate, BatchCaps, SelectionPass, select_batch};
+use alphawinnow::rolling_selection::{RollingBatchConfig, RollingBatchSelector};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -21,24 +22,79 @@ struct Request {
     excluded: BTreeSet<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RollingRequest {
+    schema: u32,
+    candidates: Vec<BatchCandidate>,
+    passes: Vec<SelectionPass>,
+    caps: BatchCaps,
+    excluded: BTreeSet<String>,
+    rolling_config: RollingBatchConfig,
+    checkpoint: Option<String>,
+    batch_id: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Input {
+    Rolling(RollingRequest),
+    Stateless(Request),
+}
+
 fn respond(line: &[u8]) -> Value {
     let digest = format!("{:x}", Sha256::digest(line));
+    let schema = serde_json::from_slice::<Value>(line)
+        .ok()
+        .and_then(|v| v["schema"].as_u64())
+        .unwrap_or(1);
     let result = (|| {
-        let request: Request = serde_json::from_slice(line).map_err(|e| e.to_string())?;
-        if request.schema != 1 {
-            return Err("unsupported request schema".to_owned());
+        let request: Input = serde_json::from_slice(line).map_err(|e| e.to_string())?;
+        match request {
+            Input::Stateless(request) => {
+                if request.schema != 1 {
+                    return Err("unsupported request schema".to_owned());
+                }
+                select_batch(
+                    &request.candidates,
+                    &request.passes,
+                    request.caps,
+                    &request.excluded,
+                )
+                .map(|report| (report, None))
+                .map_err(|e| e.to_string())
+            }
+            Input::Rolling(request) => {
+                if request.schema != 2 {
+                    return Err("unsupported rolling request schema".to_owned());
+                }
+                let mut selector = match request.checkpoint {
+                    Some(checkpoint) => {
+                        RollingBatchSelector::restore(&request.rolling_config, &checkpoint)
+                    }
+                    None => RollingBatchSelector::new(request.rolling_config),
+                }
+                .map_err(|e| e.to_string())?;
+                let report = selector
+                    .select(
+                        request.batch_id,
+                        &request.candidates,
+                        &request.passes,
+                        request.caps,
+                        &request.excluded,
+                    )
+                    .map_err(|e| e.to_string())?;
+                let checkpoint = selector.checkpoint().map_err(|e| e.to_string())?;
+                Ok((report, Some(checkpoint)))
+            }
         }
-        select_batch(
-            &request.candidates,
-            &request.passes,
-            request.caps,
-            &request.excluded,
-        )
-        .map_err(|e| e.to_string())
     })();
     match result {
-        Ok(report) => json!({"schema": 1, "request_sha256": digest, "report": report}),
-        Err(error) => json!({"schema": 1, "request_sha256": digest, "error": error}),
+        Ok((report, Some(checkpoint))) => {
+            json!({"schema": 2, "request_sha256": digest, "report": report, "checkpoint": checkpoint})
+        }
+        Ok((report, None)) => json!({"schema": 1, "request_sha256": digest, "report": report}),
+        Err(error) => json!({"schema": schema, "request_sha256": digest, "error": error}),
     }
 }
 
@@ -91,5 +147,33 @@ mod tests {
             assert!(response.get("error").is_some());
             assert!(response.get("report").is_none());
         }
+    }
+
+    #[test]
+    fn rolling_checkpoint_replay_and_local_requests_do_not_share_hidden_state() {
+        let request = json!({"schema":2,"candidates":[{"id":"a","family":"f","template":"t","groups":[]}],
+            "passes":[{"name":"p","target":1,"ranked_ids":["a"],"family_cap":null}],
+            "caps":{},"excluded":[],"batch_id":1,"checkpoint":null,
+            "rolling_config":{"context":"synthetic-v1","window_batches":2,"caps":{"family":1},"max_requested_per_batch":1}});
+        let first = respond(&serde_json::to_vec(&request).unwrap());
+        assert_eq!(first["schema"], 2);
+        assert_eq!(first["report"]["selected"][0]["candidate_id"], "a");
+        let mut replay = request.clone();
+        replay["checkpoint"] = first["checkpoint"].clone();
+        let replayed = respond(&serde_json::to_vec(&replay).unwrap());
+        assert_eq!(replayed["report"], first["report"]);
+        assert_eq!(replayed["checkpoint"], first["checkpoint"]);
+        replay["batch_id"] = json!(2);
+        replay["candidates"][0]["id"] = json!("b");
+        replay["passes"][0]["ranked_ids"] = json!(["b"]);
+        let second = respond(&serde_json::to_vec(&replay).unwrap());
+        assert_eq!(second["report"]["selected"], json!([]));
+        assert_eq!(respond(&serde_json::to_vec(&request).unwrap()), first);
+        replay["rolling_config"]["context"] = json!("changed");
+        assert!(
+            respond(&serde_json::to_vec(&replay).unwrap())
+                .get("error")
+                .is_some()
+        );
     }
 }

@@ -28,9 +28,9 @@ Working with WorldQuant BRAIN? Start with the
 
 ## Unreleased: constrained evaluation batches
 
-The Rust library now selects from caller-ranked pools with shared family,
-template, and diversity-group caps. This feature is not in the published 0.3.5
-crate. It needs no CLI feature, network access, or new dependencies.
+The Rust library selects from caller-ranked pools with shared family,
+template, and diversity-group caps. The new rolling-history API also applies
+caps across recent batches. It needs no CLI feature, network access, or new dependencies.
 
 Use `alphawinnow::batch_selection::select_batch` after ranking candidates and
 before an expensive evaluation. Give each pass its own ordered IDs and target.
@@ -99,11 +99,60 @@ The bridge accepts at most 4 MiB per request, including the newline.
 Oversized requests terminate the process with a nonzero exit status.
 Invalid JSON, unsupported schemas, and invalid selection inputs produce error
 responses. Callers must reject those responses, even when the process exits
-successfully. No selection state persists between requests.
+successfully. No hidden selection state persists between requests.
 
 This example is not a new CLI subcommand or a platform adapter.
 Its inputs and reports contain metadata, not private formulas or credentials.
 The host application owns ranking, durable state, timeouts, and evaluation.
+
+### Limit repetition across batches
+
+Use `rolling_selection::RollingBatchSelector` when independent batches reuse
+the same families. Its window includes the current batch and the preceding
+`window_batches - 1` batches. Local caps still apply within each batch.
+All passes share both sets of caps. Neither set can relax the other.
+
+The selector counts chosen candidates, not successful evaluations. Failed or
+unknown results do not refund slots. Empty batches advance the window too.
+This policy does not generate measurements, estimate quality, or prove independence.
+The caller supplies stable family, template, and group labels.
+
+The JSONL bridge supports this API through schema 2:
+
+```json
+{"schema":2,"batch_id":1,"checkpoint":null,"rolling_config":{"context":"synthetic-group-rules-v1","window_batches":3,"caps":{"family":4,"template":4,"group":null},"max_requested_per_batch":10},"candidates":[{"id":"signal-a:context-1","family":"family-a","template":"shape-a","groups":[]}],"passes":[{"name":"quality","target":1,"ranked_ids":["signal-a:context-1"],"family_cap":null}],"caps":{"family":2,"template":2,"group":3},"excluded":[]}
+```
+
+A successful response contains `schema: 2`, `request_sha256`, `report`, and
+`checkpoint`. The checkpoint is a JSON **string**. Pass it unchanged in the next
+request, increment `batch_id`, and keep `rolling_config` identical.
+Errors contain no checkpoint or report. Schema 1 remains stateless and unchanged.
+
+- Batch IDs start at 1 and increase by one for each committed batch.
+- Exact replay of the latest request returns the saved report without consuming slots.
+- Older IDs, changed replay inputs, and changed configuration fail closed.
+- Replay identity includes all candidate metadata, ordered passes, caps, exclusions, and configuration.
+- Candidate storage order and duplicate group labels do not change replay identity.
+- Recent selected IDs are excluded. Supply older IDs through `excluded` for lifetime deduplication.
+- Metadata changes for a recent selected ID are errors, not new candidates.
+- Checkpoints retain selected metadata and the latest full report. Restore recomputes cap counts.
+- Checksums detect accidental changes. They are not signatures or authentication.
+
+Persist each checkpoint atomically before external work. Use a lock or conditional
+write so two workers cannot commit different successors. The selector cannot
+provide exactly-once external execution or recover a lost caller-owned checkpoint.
+Keep the immutable request and its provenance with the checkpoint.
+
+The window and per-batch requested quota each allow 1 through 256.
+`max_requested_per_batch` bounds the **sum of requested targets**,
+including slots that remain empty. Context and metadata labels allow 1024 UTF-8
+bytes each. Rolling requests allow 10,000 candidates, 256 passes, 10,000 ranked
+IDs per pass, 256 groups per candidate, and 100,000 excluded IDs.
+Canonical selection input is limited to 4 MiB. Library checkpoints are limited
+to 8 MiB. The bridge's stricter 4 MiB line limit includes the escaped checkpoint,
+so callers must keep bridge windows small enough to fit the next request.
+
+See the [rolling Rust example](crates/alphawinnow/examples/rolling_batch.rs).
 
 ## 0.3.0 capabilities
 
