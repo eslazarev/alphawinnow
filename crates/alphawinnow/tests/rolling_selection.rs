@@ -336,7 +336,10 @@ fn recent_ids_are_excluded_and_conflicting_metadata_is_an_error() {
         )
         .unwrap();
     assert_eq!(result.passes[0].skipped[&SelectionSkip::Excluded], 1);
-    assert!(result.selected.is_empty());
+    assert_eq!(
+        result.selected,
+        [] as [alphawinnow::batch_selection::BatchSelection; 0]
+    );
 }
 
 #[test]
