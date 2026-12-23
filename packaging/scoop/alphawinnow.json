@@ -1,13 +1,13 @@
 {
-    "version": "0.3.6",
+    "version": "0.3.7",
     "description": "Typed, deterministic formulaic alpha-mining and factor-evaluation engine",
     "homepage": "https://github.com/eslazarev/alphawinnow",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.6/alphawinnow-0.3.6-x86_64-pc-windows-msvc.zip",
-            "hash": "2772b4c8a19e0d22ae101e20431013dd1f8d6b4d6b5dc2353b37e5a1285c3eed",
-            "extract_dir": "alphawinnow-0.3.6-x86_64-pc-windows-msvc"
+            "url": "https://github.com/eslazarev/alphawinnow/releases/download/v0.3.7/alphawinnow-0.3.7-x86_64-pc-windows-msvc.zip",
+            "hash": "16c6a2bf68378bc5ff718d9f0ef1545fe4690b6de5c6328cf5dda8d166a7d777",
+            "extract_dir": "alphawinnow-0.3.7-x86_64-pc-windows-msvc"
         }
     },
     "bin": "alphawinnow.exe",
