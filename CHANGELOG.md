@@ -9,6 +9,9 @@
 
 ### Security
 
+- Extend the owner-approved `RUSTSEC-2026-0543` maintenance-risk exception through
+  January 31, 2027. Keep deadline enforcement and all other advisory checks unchanged.
+
 - Require `serde_json` 1.0.157 or newer to address RUSTSEC-2026-0649,
   RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Preserve JSON float-roundtrip support.
 - Update the main and Radiate benchmark lockfiles to replace yanked Serde and
@@ -27,6 +30,12 @@
   and removal steps.
 
 ### Added
+
+- Add `candidate_coverage` and `BatchSelectionReport::coverage` for deterministic
+  family, template, and group concentration summaries. These are metadata
+  diagnostics, not independent sample counts or profitability estimates.
+- Add opt-in `include_coverage` to both JSONL selection schemas. Preserve default
+  responses, selected order, caps, replay identity, and checkpoint formats.
 
 - Add opt-in `rolling_selection::RollingBatchSelector` with separate local and
   rolling family, template, and group caps. Preserve the stateless selector.

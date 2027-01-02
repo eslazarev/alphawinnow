@@ -2,8 +2,9 @@
 
 ## RUSTSEC-2026-0543: Chrono maintenance status
 
-- Approved: November 25, 2026.
-- Review deadline: December 31, 2026. Any extension requires a new owner decision.
+- Initially approved: November 25, 2026, through December 31, 2026.
+- Extension approved by repository owner Evgenii Lazarev: January 2, 2027.
+- Review deadline: January 31, 2027. Any further extension requires a new owner decision.
 - Scope: only `RUSTSEC-2026-0543` in `cargo deny`.
 - Current dependency: `chrono 0.4.45`.
 - Reason: Chrono is unmaintained, and the advisory lists no patched version.
@@ -20,7 +21,9 @@ The separate `cargo audit` checks are unchanged and can still report this notice
 The `Advisory exception expiry` job enforces deadlines from `advisory-exceptions.json`.
 It runs on pull requests, pushes to main, manual audits, and the daily audit schedule.
 An exception remains valid through its expiry date in UTC. The next UTC day fails.
-For this exception, December 31, 2026 passes; January 1, 2027 fails.
+With the approved extension, January 31, 2027 passes. February 1, 2027 fails.
+The January 1 and January 2 failures under the previous deadline were expected.
+This extension does not change the deadline checker or remove the maintenance risk.
 
 Every ignored advisory in `deny.toml` must have exactly one deadline entry.
 The check rejects missing, duplicate, malformed, expired, and stale entries.

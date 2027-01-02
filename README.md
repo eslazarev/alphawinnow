@@ -154,6 +154,40 @@ so callers must keep bridge windows small enough to fit the next request.
 
 See the [rolling Rust example](crates/alphawinnow/examples/rolling_batch.rs).
 
+### Measure selection concentration before evaluation
+
+Use `report.coverage(&candidates)?` to summarize the selected candidates, not the
+whole ranked pool. Use `batch_selection::candidate_coverage(&history)?` for an
+explicit history window. Include each context-aware candidate ID once.
+The caller chooses the window and supplies stable metadata labels.
+
+Both APIs return a schema-1 `BatchCoverage` value. It contains candidate count,
+grouped-candidate count, and separate family, template, and group summaries.
+Each summary includes exact label frequencies, unique labels, memberships,
+the largest count, and `effective_labels`.
+
+`effective_labels = sum(counts)^2 / sum(counts^2)`. An empty dimension returns zero.
+For example, counts `[3, 1]` have two unique labels but 1.6 effective labels.
+This measures concentration, not independent samples, economic diversity, or
+expected returns. Different metadata labels can still describe related formulas.
+Use measured correlation and separate validation for those questions.
+
+Duplicate group labels within one candidate count once. A candidate can belong
+to several groups, so group memberships can exceed candidate count.
+Candidates without groups contribute to family and template counts only.
+Invalid metadata, duplicate candidate IDs, and unknown selected IDs return errors.
+The API does not validate a saved report's pass counters or provenance.
+
+For JSONL schema 1 or 2, add `"include_coverage": true` to receive a separate
+`coverage` object. It describes only the current selected batch, not rolling history.
+The default response remains unchanged. Coverage does not change ranking, caps,
+selection order, or checkpoints. Replay can request coverage without consuming slots.
+The exact-input checksum still changes when the request bytes change.
+
+Record coverage beside each immutable manifest. Compare it across completed
+batches before choosing another budget. Any concentration threshold remains an
+explicit caller policy; AlphaWinnow does not silently stop or refill a batch.
+
 ## 0.3.0 capabilities
 
 The 0.3 series introduced these capabilities:
