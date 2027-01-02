@@ -28,6 +28,12 @@
 
 ### Added
 
+- Add `candidate_coverage` and `BatchSelectionReport::coverage` for deterministic
+  family, template, and group concentration summaries. These are metadata
+  diagnostics, not independent sample counts or profitability estimates.
+- Add opt-in `include_coverage` to both JSONL selection schemas. Preserve default
+  responses, selected order, caps, replay identity, and checkpoint formats.
+
 - Add opt-in `rolling_selection::RollingBatchSelector` with separate local and
   rolling family, template, and group caps. Preserve the stateless selector.
 - Add bounded, context-bound checkpoints, consecutive batch IDs, exact latest

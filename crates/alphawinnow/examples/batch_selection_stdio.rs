@@ -16,6 +16,8 @@ const MAX_REQUEST_BYTES: u64 = 4 * 1024 * 1024;
 #[serde(deny_unknown_fields)]
 struct Request {
     schema: u32,
+    #[serde(default)]
+    include_coverage: bool,
     candidates: Vec<BatchCandidate>,
     passes: Vec<SelectionPass>,
     caps: BatchCaps,
@@ -26,6 +28,8 @@ struct Request {
 #[serde(deny_unknown_fields)]
 struct RollingRequest {
     schema: u32,
+    #[serde(default)]
+    include_coverage: bool,
     candidates: Vec<BatchCandidate>,
     passes: Vec<SelectionPass>,
     caps: BatchCaps,
@@ -61,8 +65,15 @@ fn respond(line: &[u8]) -> Value {
                     request.caps,
                     &request.excluded,
                 )
-                .map(|report| (report, None))
                 .map_err(|e| e.to_string())
+                .and_then(|report| {
+                    let coverage = request
+                        .include_coverage
+                        .then(|| report.coverage(&request.candidates))
+                        .transpose()
+                        .map_err(|e| e.to_string())?;
+                    Ok((report, None, coverage))
+                })
             }
             Input::Rolling(request) => {
                 if request.schema != 2 {
@@ -85,15 +96,28 @@ fn respond(line: &[u8]) -> Value {
                     )
                     .map_err(|e| e.to_string())?;
                 let checkpoint = selector.checkpoint().map_err(|e| e.to_string())?;
-                Ok((report, Some(checkpoint)))
+                let coverage = request
+                    .include_coverage
+                    .then(|| report.coverage(&request.candidates))
+                    .transpose()
+                    .map_err(|e| e.to_string())?;
+                Ok((report, Some(checkpoint), coverage))
             }
         }
     })();
     match result {
-        Ok((report, Some(checkpoint))) => {
-            json!({"schema": 2, "request_sha256": digest, "report": report, "checkpoint": checkpoint})
+        Ok((report, checkpoint, coverage)) => {
+            let mut response = match checkpoint {
+                Some(checkpoint) => {
+                    json!({"schema": 2, "request_sha256": digest, "report": report, "checkpoint": checkpoint})
+                }
+                None => json!({"schema": 1, "request_sha256": digest, "report": report}),
+            };
+            if let Some(coverage) = coverage {
+                response["coverage"] = json!(coverage);
+            }
+            response
         }
-        Ok((report, None)) => json!({"schema": 1, "request_sha256": digest, "report": report}),
         Err(error) => json!({"schema": schema, "request_sha256": digest, "error": error}),
     }
 }
@@ -156,6 +180,7 @@ mod tests {
             "caps":{},"excluded":[],"batch_id":1,"checkpoint":null,
             "rolling_config":{"context":"synthetic-v1","window_batches":2,"caps":{"family":1},"max_requested_per_batch":1}});
         let first = respond(&serde_json::to_vec(&request).unwrap());
+        assert!(first.get("coverage").is_none());
         assert_eq!(first["schema"], 2);
         assert_eq!(first["report"]["selected"][0]["candidate_id"], "a");
         let mut replay = request.clone();
@@ -163,6 +188,12 @@ mod tests {
         let replayed = respond(&serde_json::to_vec(&replay).unwrap());
         assert_eq!(replayed["report"], first["report"]);
         assert_eq!(replayed["checkpoint"], first["checkpoint"]);
+        replay["include_coverage"] = json!(true);
+        let audited = respond(&serde_json::to_vec(&replay).unwrap());
+        assert_eq!(audited["report"], first["report"]);
+        assert_eq!(audited["checkpoint"], first["checkpoint"]);
+        assert_eq!(audited["coverage"]["candidate_count"], 1);
+        assert_eq!(audited["coverage"]["families"]["largest_count"], 1);
         replay["batch_id"] = json!(2);
         replay["candidates"][0]["id"] = json!("b");
         replay["passes"][0]["ranked_ids"] = json!(["b"]);
@@ -175,5 +206,24 @@ mod tests {
                 .get("error")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn stateless_coverage_is_opt_in_and_selected_only() {
+        let mut request = json!({"schema":1,"candidates":[
+            {"id":"a","family":"f","template":"t","groups":[]},
+            {"id":"b","family":"f","template":"t","groups":[]}],
+            "passes":[{"name":"p","target":1,"ranked_ids":["a","b"],"family_cap":null}],
+            "caps":{},"excluded":[]});
+        let plain = respond(&serde_json::to_vec(&request).unwrap());
+        assert!(plain.get("coverage").is_none());
+        request["include_coverage"] = json!(true);
+        let audited = respond(&serde_json::to_vec(&request).unwrap());
+        assert_eq!(audited["report"], plain["report"]);
+        assert_eq!(audited["coverage"]["candidate_count"], 1);
+        request["candidates"][1]["id"] = json!("a");
+        let invalid = respond(&serde_json::to_vec(&request).unwrap());
+        assert!(invalid.get("error").is_some());
+        assert!(invalid.get("coverage").is_none());
     }
 }

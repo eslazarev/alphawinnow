@@ -553,10 +553,19 @@ Before adapting the demonstration to private work:
 
 For consecutive evaluation batches, use the optional
 [rolling selection API](../README.md#limit-repetition-across-batches).
-It limits repeated caller-defined groups across a bounded batch window.
+The rolling selector limits repeated caller-defined groups across a bounded batch window.
 Keep group rules and evaluation settings in its context identity.
 The library cannot infer economic independence or platform compatibility.
 Keep platform checks, durable request reconciliation, and submission in the adapter.
+
+Before spending an evaluation budget, record the
+[selection coverage report](../README.md#measure-selection-concentration-before-evaluation).
+Compare exact family and template frequencies across an explicit history window.
+Many unique labels can still hide concentration in a few repeated families.
+Group labels can represent caller-defined mechanisms or stable parent groups.
+They do not establish economic independence. Keep measured correlation checks
+and parameter-sensitivity evidence separate from metadata coverage.
+The JSONL `include_coverage` option does not change platform checks or authorize submission.
 
 - [ ] Verify account-visible fields, operators and permitted integration methods.
 - [ ] Preserve data licenses and keep private artifacts outside the public repo.

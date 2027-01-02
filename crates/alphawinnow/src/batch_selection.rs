@@ -78,11 +78,123 @@ pub struct BatchSelectionReport {
     pub passes: Vec<PassReport>,
 }
 
+/// Frequencies of caller-defined labels, not independent economic mechanisms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LabelCoverage {
+    pub counts: BTreeMap<String, usize>,
+    pub unique_labels: usize,
+    pub memberships: usize,
+    pub largest_count: usize,
+    /// Inverse concentration: sum(count)^2 / sum(count^2), or zero if empty.
+    /// This is not an effective sample size or a measure of independence.
+    pub effective_labels: f64,
+}
+
+/// Metadata coverage for an explicit set of distinct candidate identities.
+///
+/// Group memberships can exceed candidate count. Duplicate groups within one
+/// candidate count once. No parsing, correlation estimation, or filtering occurs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BatchCoverage {
+    pub schema: u32,
+    pub candidate_count: usize,
+    pub grouped_candidates: usize,
+    pub families: LabelCoverage,
+    pub templates: LabelCoverage,
+    pub groups: LabelCoverage,
+}
+
 impl BatchSelectionReport {
     /// Number of unfilled slots. Caps are never relaxed to fill these slots.
     #[must_use]
     pub fn shortfall(&self) -> usize {
         self.requested.saturating_sub(self.selected.len())
+    }
+
+    /// Summarize only selected IDs using the supplied candidate metadata.
+    ///
+    /// Pass counters are not used or revalidated. This method audits metadata,
+    /// not the integrity of a persisted report. It does not change selection.
+    ///
+    /// # Errors
+    /// Rejects invalid candidate metadata and unknown or repeated selected IDs.
+    pub fn coverage(
+        &self,
+        candidates: &[BatchCandidate],
+    ) -> Result<BatchCoverage, BatchSelectionError> {
+        let by_id = index_candidates(candidates)?;
+        let mut seen = BTreeSet::new();
+        let mut selected = Vec::with_capacity(self.selected.len());
+        for selection in &self.selected {
+            let id = selection.candidate_id.as_str();
+            let candidate = by_id
+                .get(id)
+                .ok_or_else(|| invalid(format!("unknown selected candidate: {id}")))?;
+            if !seen.insert(id) {
+                return Err(invalid(format!("repeated selected candidate: {id}")));
+            }
+            selected.push(*candidate);
+        }
+        Ok(summarize(selected.into_iter()))
+    }
+}
+
+/// Summarize a pool or caller-defined history window without selecting from it.
+///
+/// Use stable labels and context-aware IDs across batches. Include each candidate
+/// identity once; this function rejects duplicates rather than hiding replays.
+/// Coverage is descriptive and cannot establish profitability or independence.
+///
+/// # Errors
+/// Rejects blank metadata labels and duplicate candidate IDs.
+pub fn candidate_coverage(
+    candidates: &[BatchCandidate],
+) -> Result<BatchCoverage, BatchSelectionError> {
+    let by_id = index_candidates(candidates)?;
+    Ok(summarize(by_id.values().copied()))
+}
+
+fn summarize<'a>(candidates: impl Iterator<Item = &'a BatchCandidate>) -> BatchCoverage {
+    let mut families = BTreeMap::new();
+    let mut templates = BTreeMap::new();
+    let mut groups = BTreeMap::new();
+    let mut candidate_count = 0;
+    let mut grouped_candidates = 0;
+    for candidate in candidates {
+        candidate_count += 1;
+        grouped_candidates += usize::from(!candidate.groups.is_empty());
+        *families.entry(candidate.family.clone()).or_insert(0) += 1;
+        *templates.entry(candidate.template.clone()).or_insert(0) += 1;
+        for group in candidate.groups.iter().collect::<BTreeSet<_>>() {
+            *groups.entry(group.clone()).or_insert(0) += 1;
+        }
+    }
+    BatchCoverage {
+        schema: 1,
+        candidate_count,
+        grouped_candidates,
+        families: label_coverage(families),
+        templates: label_coverage(templates),
+        groups: label_coverage(groups),
+    }
+}
+
+#[allow(clippy::cast_precision_loss)] // Descriptive ratios; exact integer counts are retained.
+fn label_coverage(counts: BTreeMap<String, usize>) -> LabelCoverage {
+    let memberships = counts.values().sum::<usize>();
+    let squared = counts.values().map(|&n| (n as f64).powi(2)).sum::<f64>();
+    LabelCoverage {
+        unique_labels: counts.len(),
+        memberships,
+        largest_count: counts.values().copied().max().unwrap_or(0),
+        effective_labels: if memberships == 0 {
+            0.0
+        } else {
+            (memberships as f64).powi(2) / squared
+        },
+        counts,
     }
 }
 
@@ -98,6 +210,25 @@ fn invalid(message: impl Into<String>) -> BatchSelectionError {
 
 fn valid_label(label: &str) -> bool {
     !label.trim().is_empty()
+}
+
+fn index_candidates(
+    candidates: &[BatchCandidate],
+) -> Result<BTreeMap<&str, &BatchCandidate>, BatchSelectionError> {
+    let mut by_id = BTreeMap::new();
+    for candidate in candidates {
+        if !valid_label(&candidate.id)
+            || !valid_label(&candidate.family)
+            || !valid_label(&candidate.template)
+            || candidate.groups.iter().any(|g| !valid_label(g))
+        {
+            return Err(invalid("candidate labels must not be blank"));
+        }
+        if by_id.insert(candidate.id.as_str(), candidate).is_some() {
+            return Err(invalid(format!("duplicate candidate: {}", candidate.id)));
+        }
+    }
+    Ok(by_id)
 }
 
 fn reached(counts: &BTreeMap<&str, usize>, key: &str, cap: Option<usize>) -> bool {
@@ -145,19 +276,7 @@ pub(crate) fn select_batch_with_history(
     if [caps.family, caps.template, caps.group].contains(&Some(0)) {
         return Err(invalid("caps must be positive or absent"));
     }
-    let mut by_id = BTreeMap::new();
-    for candidate in candidates {
-        if !valid_label(&candidate.id)
-            || !valid_label(&candidate.family)
-            || !valid_label(&candidate.template)
-            || candidate.groups.iter().any(|g| !valid_label(g))
-        {
-            return Err(invalid("candidate labels must not be blank"));
-        }
-        if by_id.insert(candidate.id.as_str(), candidate).is_some() {
-            return Err(invalid(format!("duplicate candidate: {}", candidate.id)));
-        }
-    }
+    let by_id = index_candidates(candidates)?;
     if excluded.iter().any(|id| !valid_label(id)) {
         return Err(invalid("excluded IDs must not be blank"));
     }
