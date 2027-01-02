@@ -9,6 +9,9 @@
 
 ### Security
 
+- Extend the owner-approved `RUSTSEC-2026-0543` maintenance-risk exception through
+  January 31, 2027. Keep deadline enforcement and all other advisory checks unchanged.
+
 - Require `serde_json` 1.0.157 or newer to address RUSTSEC-2026-0649,
   RUSTSEC-2026-0650 and RUSTSEC-2026-0659. Preserve JSON float-roundtrip support.
 - Update the main and Radiate benchmark lockfiles to replace yanked Serde and
