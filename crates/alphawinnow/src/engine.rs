@@ -1693,10 +1693,9 @@ fn descriptor_aware_choice(
                     .map(|candidate| &candidate.structural_descriptor),
             );
             let measured = guidance_scores.get(&record.semantic_fingerprint).copied();
-            let score = measured.map_or_else(
-                || record.structural_score + 0.35 * novelty,
-                |outcome| outcome + 0.05 * novelty,
-            );
+            let score = measured.map_or(record.structural_score + 0.35 * novelty, |outcome| {
+                outcome + 0.05 * novelty
+            });
             (index, measured.is_some(), score)
         })
         .max_by(
